@@ -27,7 +27,7 @@
 
 <section id="request-workspace" class="admin-card"><div class="admin-heading"><div><div class="eyebrow">Myanmar requests · Korea sourcing</div><h2 id="request-heading">Vehicle requests</h2></div><button id="refresh-requests" class="button outline" type="button">Refresh requests</button></div>
 <p id="request-feedback" role="status" aria-live="polite"></p>
-<form id="request-form" hidden><h3>Request a vehicle from Korea</h3><div class="fields"><label>Make / model<input name="model" required maxlength="100" placeholder="e.g. Chevrolet Malibu"></label><label>Quantity<input name="quantity" type="number" min="1" max="20" step="1" value="1" required></label><label>Model year from<input name="year_min" type="number" min="1980" max="2100" step="1"></label><label>Model year to<input name="year_max" type="number" min="1980" max="2100" step="1"></label><label>Preferred colour<input name="color" maxlength="60"></label><label>Engine / trim<input name="engine" maxlength="150"></label><label>Maximum vehicle budget per unit<input name="budget" type="number" min="0.01" max="999999999999.99" step="0.01" placeholder="Optional · excludes freight"></label><label>Budget currency<select name="currency"><option>USD</option><option>KRW</option></select></label></div><label>Requirements<textarea name="requirements" maxlength="3000" placeholder="Preferred condition, mileage, specifications or questions…"></textarea></label><label>Reference photos (optional · up to 10)<input id="request-photo" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="note">Choose up to 10 JPEG, PNG or WebP photos (8 MB each). You may add more in separate selections. Photos are compressed automatically and visible only to you and the Korean owner. You can submit without any photos.</p><p id="request-photo-count" class="note" aria-live="polite">0 / 10 photos selected</p><div id="request-photo-preview" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px"></div><button id="request-photo-remove" type="button" class="button outline" hidden>Remove all photos</button><p class="note">This is a sourcing request, not a confirmed purchase. Your request is shared with the Korean owner only. Freight from Incheon to Laem Chabang is quoted separately; onward arrangements are the buyer’s responsibility.</p><button id="submit-request" class="button" type="submit">Submit vehicle request</button></form>
+<form id="request-form" hidden><h3>Request a vehicle from Korea</h3><div class="fields"><label>Make / model<input name="model" required maxlength="100" placeholder="e.g. Chevrolet Malibu"></label><label>Quantity<input name="quantity" type="number" min="1" max="20" step="1" value="1" required></label><label>Model year from<input name="year_min" type="number" min="1980" max="2100" step="1"></label><label>Model year to<input name="year_max" type="number" min="1980" max="2100" step="1"></label><label>Preferred colour<input name="color" maxlength="60"></label><label>Engine / trim<input name="engine" maxlength="150"></label><label>Maximum vehicle budget per unit<input name="budget" type="number" min="0.01" max="999999999999.99" step="0.01" placeholder="Optional · excludes freight"></label><label>Budget currency<select name="currency"><option>USD</option><option>KRW</option></select></label></div><label>Requirements<textarea name="requirements" maxlength="3000" placeholder="Preferred condition, mileage, specifications or questions…"></textarea></label><label>Reference photos (optional · up to 10)<input id="request-photo" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><p class="note">Choose up to 10 JPEG, PNG or WebP photos (8 MB each). You may add more in separate selections. Photos are stored privately in Cloudflare R2 and visible only to you and the Korean owner. You can submit without any photos.</p><p id="request-photo-count" class="note" aria-live="polite">0 / 10 photos selected</p><div id="request-photo-preview" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px"></div><button id="request-photo-remove" type="button" class="button outline" hidden>Remove all photos</button><p class="note">This is a sourcing request, not a confirmed purchase. Your request is shared with the Korean owner only. Freight from Incheon to Laem Chabang is quoted separately; onward arrangements are the buyer’s responsibility.</p><button id="submit-request" class="button" type="submit">Submit vehicle request</button></form>
 <p class="note">Showing the latest 200 requests you are permitted to view.</p><div id="request-list"></div></section>
 <div class="admin-grid"><section class="admin-card" style="padding-block:25px"><h2>Your vehicles</h2><div class="admin-actions"><button id="new-vehicle" type="button" class="button">+ Add vehicle</button><button id="refresh-vehicles" type="button" class="button outline">Refresh</button></div><div id="admin-vehicles"></div></section>
 <section class="admin-card" style="padding-block:25px"><h2 id="form-title">Add a vehicle</h2><form id="vehicle-form"><p class="note">Photos are all you need. Every vehicle detail below is optional. Select photos, then click Save vehicle. Check Publish on the public website to make the listing visible.</p><div class="fields">
@@ -196,25 +196,27 @@
  const $=id=>document.getElementById(id),app=window.CloudApp,form=$('request-form');let version=0,lastIdentity='',submitting=false;
  const say=message=>{$('request-feedback').textContent=message};
  const photoInput=$('request-photo'),photoPreview=$('request-photo-preview'),photoRemove=$('request-photo-remove');
- const MAX_REQUEST_PHOTOS=10,MAX_REQUEST_PHOTO_CHARS=80000;
- let selectedPhotos=[];
+ const MAX_REQUEST_PHOTOS=10;
+ let selectedPhotos=[], pending=null;
+ const API="https://usedcar-request-api.jhyh000.workers.dev";
+ async function photoApi(id,slot,method="GET",body,identity=app.state.session?.user.id){
+  const user=firebase.auth().currentUser;if(!user||user.uid!==identity)throw Error("Your session changed. Sign in again.");
+  const token=await user.getIdToken();if(firebase.auth().currentUser?.uid!==identity)throw Error("Your session changed.");
+  const response=await fetch(`${API}/requests/${encodeURIComponent(id)}/photos${slot?"/"+slot:""}`,{method,headers:{Authorization:`Bearer ${token}`},body,cache:"no-store"});
+  if(!response.ok){let message;try{message=(await response.json()).error}catch{}throw Error(message||`Photo service error (${response.status})`)}return response;
+ }
+ function lockFields(locked){for(const el of form.querySelectorAll("input,select,textarea"))el.disabled=locked;photoRemove.disabled=locked;}
+ const galleryUrls=new Set();function clearGalleryUrls(){for(const url of galleryUrls)URL.revokeObjectURL(url);galleryUrls.clear();}
+
  function renderPhotos(){
   photoPreview.replaceChildren();photoPreview.hidden=!selectedPhotos.length;photoPreview.style.display=selectedPhotos.length?'grid':'none';photoRemove.hidden=!selectedPhotos.length;
   $('request-photo-count').textContent=`${selectedPhotos.length} / ${MAX_REQUEST_PHOTOS} photos selected`;
-  selectedPhotos.forEach((entry,i)=>{const tile=document.createElement('div'),img=document.createElement('img'),remove=document.createElement('button');img.src=entry.url;img.alt=`Selected reference photo ${i+1}`;img.style.cssText='width:100%;height:120px;object-fit:contain;display:block';remove.type='button';remove.className='button outline';remove.textContent=`Remove ${i+1}`;remove.disabled=submitting;remove.onclick=()=>{if(submitting)return;URL.revokeObjectURL(entry.url);selectedPhotos.splice(i,1);renderPhotos();say('')};tile.append(img,remove);photoPreview.append(tile)});
+  selectedPhotos.forEach((entry,i)=>{const tile=document.createElement('div'),img=document.createElement('img'),remove=document.createElement('button');img.src=entry.url;img.alt=`Selected reference photo ${i+1}`;img.style.cssText='width:100%;height:120px;object-fit:contain;display:block';remove.type='button';remove.className='button outline';remove.textContent=`Remove ${i+1}`;remove.disabled=submitting||!!pending;remove.onclick=()=>{if(submitting||pending)return;URL.revokeObjectURL(entry.url);selectedPhotos.splice(i,1);renderPhotos();say('')};tile.append(img,remove);photoPreview.append(tile)});
  }
  function clearPhoto(){for(const entry of selectedPhotos)URL.revokeObjectURL(entry.url);selectedPhotos=[];photoInput.value='';renderPhotos()}
  function validatePhoto(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>8*1024*1024)throw Error('Choose JPEG, PNG or WebP photos up to 8 MB each. Photos are optional.');}
- photoInput.onchange=()=>{if(submitting)return;const files=Array.from(photoInput.files);photoInput.value='';if(!files.length)return;try{if(selectedPhotos.length+files.length>MAX_REQUEST_PHOTOS)throw Error('You can attach up to 10 photos. Remove a photo or choose fewer files.');files.forEach(validatePhoto);for(const file of files)selectedPhotos.push({file,url:URL.createObjectURL(file)});renderPhotos();say('')}catch(error){say(error.message)}};
- photoRemove.onclick=()=>{if(submitting)return;clearPhoto();say('Photos removed. You can submit without photos.')};
- async function encodeRequestPhoto(file){
-  validatePhoto(file);const url=URL.createObjectURL(file);
-  try{const image=new Image();image.src=url;await image.decode();if(!image.naturalWidth||!image.naturalHeight)throw Error('Invalid photo.');
-   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('Unable to process photo.');
-   for(const edge of [1200,960,720,600,480,320,240]){const ratio=Math.min(1,edge/Math.max(image.naturalWidth,image.naturalHeight));canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);for(const quality of [.82,.65,.45,.3]){const encoded=canvas.toDataURL('image/jpeg',quality);if(encoded.startsWith('data:image/jpeg;base64,')&&encoded.length<=MAX_REQUEST_PHOTO_CHARS)return encoded;}}
-   throw Error('Unable to compress photo. Remove it or select a smaller photo.');
-  }finally{URL.revokeObjectURL(url)}
- }
+ photoInput.onchange=()=>{if(submitting||pending)return;const files=Array.from(photoInput.files);photoInput.value='';if(!files.length)return;try{if(selectedPhotos.length+files.length>MAX_REQUEST_PHOTOS)throw Error('You can attach up to 10 photos. Remove a photo or choose fewer files.');files.forEach(validatePhoto);for(const file of files)selectedPhotos.push({file,url:URL.createObjectURL(file)});renderPhotos();say('')}catch(error){say(error.message)}};
+ photoRemove.onclick=()=>{if(submitting||pending)return;clearPhoto();say('Photos removed. You can submit without photos.')};
 
  const text=(tag,value,className='')=>{const el=document.createElement(tag);el.textContent=value;el.className=className;return el};
  async function load(){
@@ -223,7 +225,7 @@
   if(revision!==version||!app.state.admin)return;if(error)throw error;
   let vehicles=[];if(app.state.owner){const result=await app.requireClient().from('usedcar_vehicles').select('id,name,year').eq('published',true);if(result.error)throw result.error;vehicles=result.data}
   if(revision!==version||!app.state.admin)return;
-  $('request-list').replaceChildren();if(!data.length)$('request-list').append(text('p','No vehicle requests yet.'));
+  clearGalleryUrls();$('request-list').replaceChildren();if(!data.length)$('request-list').append(text('p','No vehicle requests yet.'));
   for(const r of data){
    const card=document.createElement('article');card.className='request-card';card.append(text('h3',r.model));
    card.append(text('p',`${r.status} · ${r.quantity} vehicle(s) · Years: ${r.year_min||'Any'}–${r.year_max||'Any'}`,'request-summary'));
@@ -234,6 +236,13 @@
    const safePhotos=photos.filter(p=>typeof p==='string'&&p.length<=400000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(p));
    if(safePhotos.length){const gallery=document.createElement('div');gallery.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:12px 0';safePhotos.forEach((p,i)=>{const image=document.createElement('img');image.src=p;image.alt=`Request reference photo ${i+1}`;image.loading='lazy';image.style.cssText='display:block;width:100%;max-height:320px;object-fit:contain';gallery.append(image)});card.append(text('p',`Reference photos (${safePhotos.length})`),gallery);}
 
+   const showPhotos=document.createElement('button');showPhotos.type='button';showPhotos.className='button outline';showPhotos.textContent='View R2 reference photos';card.append(showPhotos);
+   const remoteGallery=document.createElement('div');remoteGallery.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:12px 0';card.append(remoteGallery);
+   showPhotos.onclick=async()=>{showPhotos.disabled=true;const identity=app.state.session?.user.id;try{const listing=await (await photoApi(r.id,null,'GET',undefined,identity)).json();if(revision!==version)return;remoteGallery.replaceChildren();for(const item of listing.photos){const blob=await (await photoApi(r.id,item.slot,'GET',undefined,identity)).blob();if(revision!==version)return;const url=URL.createObjectURL(blob);galleryUrls.add(url);const img=document.createElement('img');img.src=url;img.alt=`Reference photo ${item.slot}`;img.style.cssText='width:100%;max-height:320px;object-fit:contain';remoteGallery.append(img)}if(!listing.photos.length)remoteGallery.append(text('p','No R2 photos attached.'));showPhotos.textContent='R2 photos loaded';}catch(e){if(revision===version){remoteGallery.append(text('p',e.message));showPhotos.disabled=false}}};
+   if(!app.state.owner&&r.status==='Requested'){
+    const add=document.createElement('input');add.type='file';add.multiple=true;add.accept='image/jpeg,image/png,image/webp';add.setAttribute('aria-label','Add photos to existing request');card.append(text('p','Add more photos (optional, up to 10 total):'),add);
+    add.onchange=async()=>{const files=Array.from(add.files);add.value='';if(!files.length)return;add.disabled=true;const identity=app.state.session?.user.id;try{files.forEach(validatePhoto);const list=await (await photoApi(r.id,null,'GET',undefined,identity)).json();const used=new Set(list.photos.map(p=>p.slot));const free=Array.from({length:10},(_,i)=>i+1).filter(n=>!used.has(n));if(files.length>free.length)throw Error(`Only ${free.length} photo slots remain.`);let done=0;for(const file of files){await photoApi(r.id,free[done],'PUT',file,identity);done++;say(`Uploaded ${done} of ${files.length} photos.`)}await load();say('Additional photos saved.')}catch(e){say(e.message+' Refresh requests and check existing photos before adding again.')}finally{add.disabled=false}};
+   }
    if(r.owner_response)card.append(text('p','Korean owner’s response:\n'+r.owner_response,'request-response'));
    if(r.vehicle_id){const link=document.createElement('a');link.className='button outline';link.href='index.html?vehicle='+encodeURIComponent(r.vehicle_id)+'#collection';link.textContent='View sourced vehicle →';card.append(link)}
    if(app.state.owner){
@@ -252,20 +261,27 @@
   }
  }
  form.onsubmit=async event=>{
-  event.preventDefault();if(submitting||!form.reportValidity())return;
-  const data=new FormData(form),payload={};for(const key of ['model','color','engine','requirements'])payload[key]=String(data.get(key)||'').trim();if(!payload.model){say('Enter the requested make and model.');return}
+  event.preventDefault();if(submitting||(!pending&&!form.reportValidity()))return;
+  const data=new FormData(form),payload={};for(const key of ['model','color','engine','requirements'])payload[key]=String(data.get(key)||'').trim();if(!pending&&!payload.model){say('Enter the requested make and model.');return}
   for(const key of ['year_min','year_max','budget'])payload[key]=String(data.get(key)).trim()===''?null:Number(data.get(key));
   if(payload.year_min&&payload.year_max&&payload.year_min>payload.year_max){say('The earliest model year must not exceed the latest year.');return}
   payload.quantity=Number(data.get('quantity'));payload.currency=String(data.get('currency'));
   const identity=app.state.session?.user.id;if(!identity||!app.state.admin||app.state.owner){say('Order manager access required.');return;}
   submitting=true;$('submit-request').disabled=true;photoInput.disabled=true;photoRemove.disabled=true;renderPhotos();
-  try{const files=selectedPhotos.map(entry=>entry.file);if(files.length){payload.reference_photos=[];for(let i=0;i<files.length;i++){say(`Preparing reference photo ${i+1} of ${files.length}…`);payload.reference_photos.push(await encodeRequestPhoto(files[i]));}}if(app.state.session?.user.id!==identity||!app.state.admin||app.state.owner)throw Error('Your session changed. Please sign in again.');const {error}=await app.requireClient().from('usedcar_requests').insert(payload);if(error)throw error;form.reset();clearPhoto();say('Vehicle request submitted. The Korean owner will review your requirements.');try{await load()}catch(e){say('Request saved, but the list could not refresh. Use Refresh requests.')}}catch(error){say(error.message)}finally{submitting=false;$('submit-request').disabled=false;photoInput.disabled=false;photoRemove.disabled=false;renderPhotos()}
+  try{
+   if(!pending){const {data:created,error}=await app.requireClient().from('usedcar_requests').insert(payload);if(error)throw error;if(!created?.id)throw Error('Request saved but ID not returned. Refresh requests before retrying.');if(app.state.session?.user.id!==identity)throw Error('Session changed after saving request.');pending={id:created.id,identity,next:0,files:selectedPhotos.map(entry=>entry.file)};}
+   if(pending.identity!==identity)throw Error('Sign in as the original requester.');lockFields(true);
+   while(pending.next<pending.files.length){const i=pending.next;say(`Uploading photo ${i+1} of ${pending.files.length}…`);await photoApi(pending.id,i+1,'PUT',pending.files[i],identity);pending.next++;}
+   pending=null;lockFields(false);form.reset();clearPhoto();$('submit-request').textContent='Submit vehicle request';say('Vehicle request submitted. The Korean owner will review your requirements.');try{await load()}catch(e){say('Request saved, but the list could not refresh. Use Refresh requests.')}
+  }catch(error){say(pending?`Request ${pending.id} saved. ${pending.next}/${pending.files.length} photos uploaded. ${error.message} Press Retry photo upload, or refresh and add remaining photos to the existing request.`:error.message);if(pending)$('submit-request').textContent='Retry photo upload';}
+  finally{submitting=false;$('submit-request').disabled=false;lockFields(!!pending);renderPhotos()}
+
 
  };
  $('refresh-requests').onclick=()=>load().catch(error=>say(error.message));
  function update(){const state=app.state;$('request-workspace').hidden=!state.admin;form.hidden=!state.admin||state.owner;$('request-heading').textContent=state.owner?'Buyer vehicle requests':'My vehicle requests';
   const identity=state.admin?state.session.user.id+':'+state.owner:'';
-  if(identity!==lastIdentity){lastIdentity=identity;version++;$('request-list').replaceChildren();form.reset();clearPhoto();say('');if(state.admin)load().catch(error=>say('Requests are not available yet. '+error.message))}
+  if(identity!==lastIdentity){lastIdentity=identity;version++;clearGalleryUrls();$('request-list').replaceChildren();pending=null;lockFields(false);$('submit-request').textContent='Submit vehicle request';form.reset();clearPhoto();say('');if(state.admin)load().catch(error=>say('Requests are not available yet. '+error.message))}
  }
  window.addEventListener('cloud-auth-change',update);update();
 })();
