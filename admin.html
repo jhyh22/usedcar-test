@@ -27,7 +27,7 @@
 
 <section id="request-workspace" class="admin-card"><div class="admin-heading"><div><div class="eyebrow">Myanmar requests · Korea sourcing</div><h2 id="request-heading">Vehicle requests</h2></div><button id="refresh-requests" class="button outline" type="button">Refresh requests</button></div>
 <p id="request-feedback" role="status" aria-live="polite"></p>
-<form id="request-form" hidden><h3>Request a vehicle from Korea</h3><div class="fields"><label>Make / model<input name="model" required maxlength="100" placeholder="e.g. Chevrolet Malibu"></label><label>Quantity<input name="quantity" type="number" min="1" max="20" step="1" value="1" required></label><label>Model year from<input name="year_min" type="number" min="1980" max="2100" step="1"></label><label>Model year to<input name="year_max" type="number" min="1980" max="2100" step="1"></label><label>Preferred colour<input name="color" maxlength="60"></label><label>Engine / trim<input name="engine" maxlength="150"></label><label>Maximum vehicle budget per unit<input name="budget" type="number" min="0.01" max="999999999999.99" step="0.01" placeholder="Optional · excludes freight"></label><label>Budget currency<select name="currency"><option>USD</option><option>KRW</option></select></label></div><label>Requirements<textarea name="requirements" maxlength="3000" placeholder="Preferred condition, mileage, specifications or questions…"></textarea></label><p class="note">This is a sourcing request, not a confirmed purchase. Your request is shared with the Korean owner only. Freight from Incheon to Laem Chabang is quoted separately; onward arrangements are the buyer’s responsibility.</p><button id="submit-request" class="button" type="submit">Submit vehicle request</button></form>
+<form id="request-form" hidden><h3>Request a vehicle from Korea</h3><div class="fields"><label>Make / model<input name="model" required maxlength="100" placeholder="e.g. Chevrolet Malibu"></label><label>Quantity<input name="quantity" type="number" min="1" max="20" step="1" value="1" required></label><label>Model year from<input name="year_min" type="number" min="1980" max="2100" step="1"></label><label>Model year to<input name="year_max" type="number" min="1980" max="2100" step="1"></label><label>Preferred colour<input name="color" maxlength="60"></label><label>Engine / trim<input name="engine" maxlength="150"></label><label>Maximum vehicle budget per unit<input name="budget" type="number" min="0.01" max="999999999999.99" step="0.01" placeholder="Optional · excludes freight"></label><label>Budget currency<select name="currency"><option>USD</option><option>KRW</option></select></label></div><label>Requirements<textarea name="requirements" maxlength="3000" placeholder="Preferred condition, mileage, specifications or questions…"></textarea></label><label>Reference photo (optional)<input id="request-photo" type="file" accept="image/jpeg,image/png,image/webp"></label><p class="note">Attach one reference photo (JPEG, PNG or WebP, up to 8 MB). The photo is resized automatically and visible only to you and the Korean owner. You can submit without a photo.</p><div id="request-photo-preview" hidden><img id="request-photo-image" alt="Selected reference photo" style="max-width:240px;max-height:180px;object-fit:contain;display:block"><button id="request-photo-remove" type="button" class="button outline">Remove photo</button></div><p class="note">This is a sourcing request, not a confirmed purchase. Your request is shared with the Korean owner only. Freight from Incheon to Laem Chabang is quoted separately; onward arrangements are the buyer’s responsibility.</p><button id="submit-request" class="button" type="submit">Submit vehicle request</button></form>
 <p class="note">Showing the latest 200 requests you are permitted to view.</p><div id="request-list"></div></section>
 <div class="admin-grid"><section class="admin-card" style="padding-block:25px"><h2>Your vehicles</h2><div class="admin-actions"><button id="new-vehicle" type="button" class="button">+ Add vehicle</button><button id="refresh-vehicles" type="button" class="button outline">Refresh</button></div><div id="admin-vehicles"></div></section>
 <section class="admin-card" style="padding-block:25px"><h2 id="form-title">Add a vehicle</h2><form id="vehicle-form"><p class="note">Photos are all you need. Every vehicle detail below is optional. Select photos, then click Save vehicle. Check Publish on the public website to make the listing visible.</p><div class="fields">
@@ -41,7 +41,7 @@
 <label class="checkbox-label"><input name="published" type="checkbox"> Publish on the public website</label><p class="note">Vehicle price excludes freight. Shipping is quoted only from Incheon to Laem Chabang; the buyer handles onward arrangements.</p>
 <div class="actions"><button type="button" id="preview-vehicle" class="button outline">Preview</button><button type="submit" id="save-vehicle" class="button">Save vehicle</button></div><div id="admin-preview" hidden></div>
 </form></section></div>
-<section id="member-management" class="admin-card" hidden><div class="eyebrow">Owner access only</div><h2>Member permissions</h2><p>Choose a confirmed member to grant or remove administrator access. Order managers submit vehicle requests and view their own requests. Only the owner publishes vehicles, uploads images and changes member roles.</p><p id="members-feedback" role="status" aria-live="polite"></p><div class="members-wrap"><table><thead><tr><th>Member</th><th>State / region</th><th>Role</th><th>Action</th></tr></thead><tbody id="member-rows"></tbody></table></div><div class="actions"><button id="members-prev" type="button" class="button outline">Previous</button><button id="members-next" type="button" class="button outline">Next</button></div></section>
+<section id="member-management" class="admin-card" hidden><div class="eyebrow">Owner access only</div><h2>Member permissions</h2><p>Choose a confirmed member to grant or remove administrator access. Order managers submit vehicle requests and view their own requests. Only the owner publishes vehicles, uploads listing photos and changes member roles. Order managers can attach an optional private reference photo to their own requests.</p><p id="members-feedback" role="status" aria-live="polite"></p><div class="members-wrap"><table><thead><tr><th>Member</th><th>State / region</th><th>Role</th><th>Action</th></tr></thead><tbody id="member-rows"></tbody></table></div><div class="actions"><button id="members-prev" type="button" class="button outline">Previous</button><button id="members-next" type="button" class="button outline">Next</button></div></section>
 </div>
 <dialog id="account-dialog" class="account-dialog" aria-labelledby="account-title">
 <div class="dialog-top"><h2 id="account-title">Welcome back.</h2><button id="account-close" type="button" aria-label="Close account">✕</button></div>
@@ -163,7 +163,7 @@
   try{read();setBusy(true);renderPhotos();checkOwner();
    const pending=photos.filter(p=>p.file);let done=0;
    for(const photo of pending){$('upload-feedback').textContent=`Uploading photo ${done+1} of ${pending.length}…`;const result=await app.uploadPhoto(photo.file);checkOwner();
-    if(!result.key)throw Error('The upload service did not return a photo reference. Please retry.');photo.key=result.key;delete photo.file;done++;
+    if(!result.key)throw Error('The upload service did not return a photo reference. Please retry.');const uploadedURL=https(result.url);if(!uploadedURL)throw Error('The upload service did not return a valid photo URL.');photo.key=result.key;photo.image=uploadedURL;delete photo.file;done++;
    }
    checkOwner();const payload=read();const query=selectedId?app.requireClient().from('usedcar_vehicles').update(payload).eq('id',selectedId):app.requireClient().from('usedcar_vehicles').insert(payload);const {error}=await query;if(error)throw error;
    reset();say(payload.published?'Vehicle saved and published. Refresh the public collection to see it.':'Vehicle saved as a private draft.');await loadVehicles();
@@ -195,6 +195,21 @@
 (() => {
  const $=id=>document.getElementById(id),app=window.CloudApp,form=$('request-form');let version=0,lastIdentity='',submitting=false;
  const say=message=>{$('request-feedback').textContent=message};
+ const photoInput=$('request-photo'),photoPreview=$('request-photo-preview'),photoImage=$('request-photo-image');
+ let previewURL='';
+ function clearPhoto(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';photoInput.value='';photoImage.removeAttribute('src');photoPreview.hidden=true}
+ function validatePhoto(file){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||!file.size||file.size>8*1024*1024)throw Error('Choose a JPEG, PNG or WebP photo up to 8 MB, or remove it to submit without a photo.');}
+ photoInput.onchange=()=>{if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';photoPreview.hidden=true;photoImage.removeAttribute('src');const file=photoInput.files[0];if(!file)return;try{validatePhoto(file);previewURL=URL.createObjectURL(file);photoImage.src=previewURL;photoPreview.hidden=false;say('')}catch(error){clearPhoto();say(error.message)}};
+ $('request-photo-remove').onclick=()=>{clearPhoto();say('Photo removed. You can submit without a photo.')};
+ async function encodeRequestPhoto(file){
+  validatePhoto(file);const url=URL.createObjectURL(file);
+  try{const image=new Image();image.src=url;await image.decode();if(!image.naturalWidth||!image.naturalHeight)throw Error('Invalid photo.');
+   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('Unable to process photo.');
+   for(const edge of [1200,960,720,480,320]){const ratio=Math.min(1,edge/Math.max(image.naturalWidth,image.naturalHeight));canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);for(const quality of [.82,.65,.45]){const encoded=canvas.toDataURL('image/jpeg',quality);if(encoded.startsWith('data:image/jpeg;base64,')&&encoded.length<=400000)return encoded;}}
+   throw Error('Unable to compress photo. Remove it or select a smaller photo.');
+  }finally{URL.revokeObjectURL(url)}
+ }
+
  const text=(tag,value,className='')=>{const el=document.createElement(tag);el.textContent=value;el.className=className;return el};
  async function load(){
   if(!app.state.admin)return;const revision=++version;
@@ -209,6 +224,8 @@
    card.append(text('p',`Reference: ${r.id}\n${r.color||'Any colour'} · ${r.engine||'Engine / trim flexible'}\nBudget per vehicle: ${r.budget?`${r.currency} ${Number(r.budget).toLocaleString('en-US')}`:'To discuss'} (freight excluded)`));
    if(app.state.owner)card.append(text('p',`Requested by ${r.requester_name} · ${r.requester_region}`));
    if(r.requirements)card.append(text('p',r.requirements));
+   if(typeof r.reference_photo==='string'&&r.reference_photo.length<=400000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(r.reference_photo)){const image=document.createElement('img');image.src=r.reference_photo;image.alt='Request reference photo';image.loading='lazy';image.style.cssText='display:block;max-width:100%;max-height:420px;object-fit:contain;margin:12px 0';card.append(text('p','Reference photo'),image);}
+
    if(r.owner_response)card.append(text('p','Korean owner’s response:\n'+r.owner_response,'request-response'));
    if(r.vehicle_id){const link=document.createElement('a');link.className='button outline';link.href='index.html?vehicle='+encodeURIComponent(r.vehicle_id)+'#collection';link.textContent='View sourced vehicle →';card.append(link)}
    if(app.state.owner){
@@ -232,13 +249,15 @@
   for(const key of ['year_min','year_max','budget'])payload[key]=String(data.get(key)).trim()===''?null:Number(data.get(key));
   if(payload.year_min&&payload.year_max&&payload.year_min>payload.year_max){say('The earliest model year must not exceed the latest year.');return}
   payload.quantity=Number(data.get('quantity'));payload.currency=String(data.get('currency'));
-  submitting=true;$('submit-request').disabled=true;
-  try{const {error}=await app.requireClient().from('usedcar_requests').insert(payload);if(error)throw error;form.reset();await load();say('Vehicle request submitted. The Korean owner will review your requirements.')}catch(error){say(error.message)}finally{submitting=false;$('submit-request').disabled=false}
+  const identity=app.state.session?.user.id;if(!identity||!app.state.admin||app.state.owner){say('Order manager access required.');return;}
+  submitting=true;$('submit-request').disabled=true;photoInput.disabled=true;$('request-photo-remove').disabled=true;
+  try{const file=photoInput.files[0];if(file){say('Preparing reference photo…');payload.reference_photo=await encodeRequestPhoto(file);}if(app.state.session?.user.id!==identity||!app.state.admin||app.state.owner)throw Error('Your session changed. Please sign in again.');const {error}=await app.requireClient().from('usedcar_requests').insert(payload);if(error)throw error;form.reset();clearPhoto();say('Vehicle request submitted. The Korean owner will review your requirements.');try{await load()}catch(e){say('Request saved, but the list could not refresh. Use Refresh requests.')}}catch(error){say(error.message)}finally{submitting=false;$('submit-request').disabled=false;photoInput.disabled=false;$('request-photo-remove').disabled=false}
+
  };
  $('refresh-requests').onclick=()=>load().catch(error=>say(error.message));
  function update(){const state=app.state;$('request-workspace').hidden=!state.admin;form.hidden=!state.admin||state.owner;$('request-heading').textContent=state.owner?'Buyer vehicle requests':'My vehicle requests';
   const identity=state.admin?state.session.user.id+':'+state.owner:'';
-  if(identity!==lastIdentity){lastIdentity=identity;version++;$('request-list').replaceChildren();form.reset();say('');if(state.admin)load().catch(error=>say('Requests are not available yet. '+error.message))}
+  if(identity!==lastIdentity){lastIdentity=identity;version++;$('request-list').replaceChildren();form.reset();clearPhoto();say('');if(state.admin)load().catch(error=>say('Requests are not available yet. '+error.message))}
  }
  window.addEventListener('cloud-auth-change',update);update();
 })();
